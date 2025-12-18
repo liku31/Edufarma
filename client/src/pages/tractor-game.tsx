@@ -1,91 +1,144 @@
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import { Link } from "wouter";
-import { RotateCcw, Trophy } from "lucide-react";
+import { RotateCcw, Trophy, Volume2 } from "lucide-react";
 
 export default function TractorGame() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [gameState, setGameState] = useState<"menu" | "playing" | "gameOver">("menu");
-  const [tractorPos, setTractorPos] = useState(45);
-  const [crops, setCrops] = useState<Array<{id: number, x: number, collected: boolean}>>([]);
   const [score, setScore] = useState(0);
-  const [nextId, setNextId] = useState(0);
   const [gameTime, setGameTime] = useState(30);
+  const [gameActive, setGameActive] = useState(false);
 
   const startGame = () => {
     setScore(0);
-    setTractorPos(45);
-    setCrops([]);
     setGameTime(30);
-    setNextId(0);
+    setGameActive(true);
     setGameState("playing");
   };
 
   useEffect(() => {
     if (gameState !== "playing") return;
 
-    const gameInterval = setInterval(() => {
-      setCrops(prev => [...prev, {
-        id: nextId + prev.length,
-        x: Math.random() * 90,
-        collected: false
-      }]);
-    }, 1200);
+    const timer = setInterval(() => {
+      setGameTime(prev => {
+        if (prev <= 1) {
+          setGameActive(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
 
-    return () => clearInterval(gameInterval);
-  }, [gameState, nextId]);
+    return () => clearInterval(timer);
+  }, [gameState]);
 
   useEffect(() => {
-    if (gameState !== "playing") return;
-
-    if (gameTime <= 0) {
+    if (gameTime === 0 && gameState === "playing") {
       setGameState("gameOver");
       if (score > 40) {
         confetti({ particleCount: 150, spread: 100 });
       }
-      return;
     }
-
-    const timer = setInterval(() => {
-      setGameTime(prev => prev - 1);
-    }, 1000);
-
-    return () => clearInterval(timer);
   }, [gameTime, gameState, score]);
 
-  const handleKeyPress = (e: KeyboardEvent) => {
-    if (gameState !== "playing") return;
-    if (e.key === "ArrowLeft") setTractorPos(p => Math.max(0, p - 5));
-    if (e.key === "ArrowRight") setTractorPos(p => Math.min(90, p + 5));
-  };
-
   useEffect(() => {
-    window.addEventListener("keydown", handleKeyPress);
-    return () => window.removeEventListener("keydown", handleKeyPress);
-  }, [gameState]);
+    if (!canvasRef.current || gameState !== "playing") return;
 
-  const collectCrop = (cropId: number) => {
-    setCrops(prev => prev.map(c => c.id === cropId ? {...c, collected: true} : c));
-    setScore(score + 5);
-    confetti({ particleCount: 20, spread: 30 });
-  };
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
-  useEffect(() => {
-    if (gameState !== "playing") return;
-    
-    crops.forEach(crop => {
-      if (!crop.collected && Math.abs(crop.x - tractorPos) < 10) {
-        collectCrop(crop.id);
+    let tractorX = canvas.width / 2;
+    let crops: Array<{ x: number; y: number; collected: boolean }> = [];
+    let gameFrameId: number;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") tractorX = Math.max(20, tractorX - 15);
+      if (e.key === "ArrowRight") tractorX = Math.min(canvas.width - 20, tractorX + 15);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    const spawnCrop = () => {
+      if (gameActive && crops.length < 5) {
+        crops.push({ x: Math.random() * canvas.width, y: -20, collected: false });
       }
-    });
-  }, [tractorPos, crops, gameState]);
+    };
+
+    const spawnInterval = setInterval(spawnCrop, 600);
+
+    const gameLoop = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw background gradient
+      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gradient.addColorStop(0, "#e0f2fe");
+      gradient.addColorStop(1, "#fef3c7");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw road
+      ctx.fillStyle = "#a0a0a0";
+      ctx.fillRect(0, canvas.height - 80, canvas.width, 80);
+
+      // Road markings
+      ctx.strokeStyle = "#ffff00";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([20, 20]);
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height - 40);
+      ctx.lineTo(canvas.width, canvas.height - 40);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draw tractor
+      ctx.font = "bold 48px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("🚜", tractorX, canvas.height - 30);
+
+      // Update crops
+      crops = crops
+        .map(crop => ({ ...crop, y: crop.y + 4 }))
+        .filter(crop => crop.y < canvas.height);
+
+      // Check collision
+      crops.forEach(crop => {
+        if (!crop.collected && Math.abs(crop.x - tractorX) < 40 && crop.y > canvas.height - 100) {
+          crop.collected = true;
+          setScore(s => s + 5);
+          confetti({ particleCount: 20, spread: 30, origin: { x: crop.x / canvas.width, y: 0.7 } });
+        }
+      });
+
+      // Draw crops
+      ctx.font = "32px Arial";
+      ctx.textAlign = "center";
+      crops.forEach(crop => {
+        if (!crop.collected) {
+          ctx.fillText("🌾", crop.x, crop.y);
+        }
+      });
+
+      gameFrameId = requestAnimationFrame(gameLoop);
+    };
+
+    gameLoop();
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      clearInterval(spawnInterval);
+      cancelAnimationFrame(gameFrameId);
+    };
+  }, [gameState, gameActive]);
 
   return (
     <Layout>
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-3xl mx-auto">
         <h2 className="mb-6 font-heading text-2xl lg:text-3xl font-bold text-secondary flex items-center gap-2">
           🚜 Tractor Harvest Game
         </h2>
@@ -100,7 +153,7 @@ export default function TractorGame() {
             >
               <Card className="bg-green-50 border-2 border-green-200">
                 <CardContent className="p-8 text-center">
-                  <div className="text-5xl mb-4">🚜</div>
+                  <div className="text-6xl mb-4">🚜</div>
                   <h3 className="font-heading text-2xl font-bold text-secondary mb-3">Drive & Harvest!</h3>
                   <p className="text-muted-foreground mb-6">
                     अपने ट्रैक्टर को चलाओ! / Drive your tractor!<br/>
@@ -134,39 +187,16 @@ export default function TractorGame() {
                 </div>
               </div>
 
-              <Card className="h-80 relative overflow-hidden bg-gradient-to-b from-green-100 to-yellow-50 border-2 border-green-300">
-                <CardContent className="absolute inset-0 p-4 flex flex-col">
-                  {/* Crops falling */}
-                  <div className="relative flex-1">
-                    {crops.filter(c => !c.collected).map((crop) => (
-                      <motion.div
-                        key={crop.id}
-                        initial={{ y: -30, opacity: 1 }}
-                        animate={{ y: 250 }}
-                        transition={{ duration: 5 }}
-                        className="absolute text-3xl"
-                        style={{ left: `${crop.x}%` }}
-                      >
-                        🌾
-                      </motion.div>
-                    ))}
-                  </div>
-
-                  {/* Road */}
-                  <div className="h-20 bg-gradient-to-r from-gray-300 to-gray-400 border-t-4 border-yellow-400 rounded-lg relative flex items-end justify-center pb-2">
-                    <motion.div
-                      animate={{ left: `${tractorPos}%` }}
-                      transition={{ type: "spring", damping: 5 }}
-                      className="text-5xl"
-                      style={{ position: "absolute" }}
-                    >
-                      🚜
-                    </motion.div>
-                  </div>
-                </CardContent>
+              <Card className="border-2 border-green-300 shadow-lg overflow-hidden">
+                <canvas
+                  ref={canvasRef}
+                  width={600}
+                  height={400}
+                  className="w-full bg-gradient-to-b from-green-100 to-yellow-50"
+                />
               </Card>
 
-              <div className="text-center text-sm text-muted-foreground">
+              <div className="text-center text-sm text-muted-foreground font-medium">
                 Move with arrow keys ⬅️ ➡️
               </div>
             </motion.div>
@@ -182,13 +212,13 @@ export default function TractorGame() {
                 {score >= 40 ? (
                   <Trophy className="h-24 w-24 text-yellow-500 animate-bounce" />
                 ) : (
-                  <div className="text-5xl">🚜</div>
+                  <div className="text-6xl">🚜</div>
                 )}
               </div>
 
               <div>
                 <h3 className="font-heading text-3xl font-bold text-secondary mb-2">
-                  {score >= 40 ? "🎉 Excellent!" : "Good Effort!"}
+                  {score >= 40 ? "🎉 Excellent Harvest!" : "Good Effort!"}
                 </h3>
                 <p className="text-5xl font-bold text-primary">{score}</p>
                 <p className="text-muted-foreground">Crops Harvested</p>
@@ -196,9 +226,9 @@ export default function TractorGame() {
 
               <Card className="bg-green-50 border-2 border-green-200">
                 <CardContent className="p-6 text-left space-y-2">
-                  <p className="font-bold text-secondary">💡 Farmer's Tip:</p>
+                  <p className="font-bold text-secondary">💡 Farmer's Lesson:</p>
                   <p className="text-sm text-muted-foreground">
-                    सही समय पर कटाई महत्वपूर्ण है! / Timely harvesting is crucial! This game teaches you the importance of quick, efficient harvesting to minimize crop loss.
+                    सही समय पर कटाई महत्वपूर्ण है! / Timely harvesting is crucial! This game teaches you the importance of quick, efficient harvesting to minimize crop loss and maximize productivity.
                   </p>
                 </CardContent>
               </Card>
