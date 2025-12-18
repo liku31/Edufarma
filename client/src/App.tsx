@@ -9,6 +9,9 @@ import Diagnosis from "@/pages/diagnosis";
 import Weather from "@/pages/weather";
 import Learn from "@/pages/learn";
 import Game from "@/pages/game";
+import Read from "@/pages/read";
+import WaterGame from "@/pages/water-game";
+import TractorGame from "@/pages/tractor-game";
 
 function Router() {
   return (
@@ -18,6 +21,9 @@ function Router() {
       <Route path="/weather" component={Weather}/>
       <Route path="/learn" component={Learn}/>
       <Route path="/game/:id" component={Game}/>
+      <Route path="/read" component={Read}/>
+      <Route path="/water-game" component={WaterGame}/>
+      <Route path="/tractor-game" component={TractorGame}/>
       <Route component={NotFound} />
     </Switch>
   );

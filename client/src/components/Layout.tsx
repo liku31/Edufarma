@@ -1,8 +1,8 @@
 import { Link, useLocation } from "wouter";
-import { Home, ScanLine, CloudSun, Gamepad2, Mic, Menu, Leaf, X } from "lucide-react";
+import { Home, ScanLine, CloudSun, Gamepad2, Mic, Menu, Leaf, X, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { toast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -26,17 +26,35 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { icon: ScanLine, label: "Diagnose", path: "/diagnosis" },
     { icon: CloudSun, label: "Weather", path: "/weather" },
     { icon: Gamepad2, label: "Learn", path: "/learn" },
+    { icon: BookOpen, label: "Read", path: "/read" },
   ];
 
   return (
-    <div className="min-h-screen bg-background pb-20 font-sans relative">
+    <div className="min-h-screen bg-background pb-24 lg:pb-6 font-sans relative">
       {/* Top Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between bg-white/80 px-4 py-3 backdrop-blur-md border-b border-border/50 shadow-sm">
+      <header className="sticky top-0 z-40 flex items-center justify-between bg-white/80 px-4 lg:px-8 py-3 backdrop-blur-md border-b border-border/50 shadow-sm">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
-            <Leaf className="h-5 w-5" />
+          <div className="flex h-8 w-8 lg:h-10 lg:w-10 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
+            <Leaf className="h-5 w-5 lg:h-6 lg:w-6" />
           </div>
-          <h1 className="font-heading text-xl font-bold text-secondary">EduFarma AI</h1>
+          <h1 className="font-heading text-lg lg:text-2xl font-bold text-secondary">EduFarma AI</h1>
+        </div>
+
+        <div className="hidden lg:flex items-center gap-2">
+          {navItems.map((item) => {
+            const isActive = location === item.path;
+            return (
+              <Link key={item.path} href={item.path}>
+                <Button 
+                  variant={isActive ? "default" : "outline"} 
+                  className={`gap-2 ${isActive ? "bg-primary text-white" : ""}`}
+                >
+                  <item.icon className="h-4 w-4" />
+                  {item.label}
+                </Button>
+              </Link>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-2">
@@ -52,7 +70,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="text-secondary">
+              <Button variant="ghost" size="icon" className="lg:hidden text-secondary">
                 <Menu className="h-6 w-6" />
               </Button>
             </SheetTrigger>
@@ -104,13 +122,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </AnimatePresence>
 
       {/* Main Content */}
-      <main className="container mx-auto max-w-md px-4 py-6 animate-in fade-in duration-500">
+      <main className="container mx-auto px-4 lg:px-8 py-6 animate-in fade-in duration-500 max-w-7xl">
         {children}
       </main>
 
-      {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-white px-2 pb-safe pt-2 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-        <div className="container mx-auto flex max-w-md justify-around">
+      {/* Bottom Navigation - Mobile Only */}
+      <nav className="fixed lg:hidden bottom-0 left-0 right-0 z-50 border-t border-border bg-white px-2 pb-safe pt-2 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+        <div className="container mx-auto flex justify-around">
           {navItems.map((item) => {
             const isActive = location === item.path;
             return (
